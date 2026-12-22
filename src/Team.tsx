@@ -103,7 +103,7 @@ export function Team({
     <View style={{ gap: 12 }}>
       <Text style={{ fontSize: 24, fontWeight: "700" }}>{w.team}</Text>
       {busy && <ActivityIndicator />}
-      {message && <Text accessibilityRole="alert">{message}</Text>}
+      {!!message && <Text accessibilityRole="alert">{message}</Text>}
       {!adding &&
         !edit &&
         button(w.add, () => {

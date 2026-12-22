@@ -533,7 +533,7 @@ test("FIFO deductions and shared expenses work without duplicate costs", async (
   await expect(
     page.getByRole("button", { name: "Add fish / prawns", exact: true }),
   ).toBeVisible();
-  await page.getByRole("tab", { name: "Today", exact: true }).click();
+  await page.getByRole("tab", { name: "Ponds", exact: true }).click();
   await page.getByRole("button", { name: "Expenses", exact: true }).click();
   await expect(
     page.getByText("Total farm expenses: ₹1,000", { exact: true }),
@@ -571,6 +571,7 @@ test("FIFO deductions and shared expenses work without duplicate costs", async (
     page.getByText("Direct pond expenses: ₹1,300", { exact: true }),
   ).toBeVisible();
   await page.reload();
+  await page.getByRole("tab", { name: "Ponds", exact: true }).click();
   await page.getByRole("button", { name: "Expenses", exact: true }).click();
   await expect(
     page.getByText("Total farm expenses: ₹1,500", { exact: true }),
@@ -579,4 +580,64 @@ test("FIFO deductions and shared expenses work without duplicate costs", async (
     page.getByText("Shared expenses: ₹200", { exact: true }),
   ).toBeVisible();
   await page.screenshot({ path: "docs/expenses.png", fullPage: true });
+});
+
+test("Choose an observation photo for a single pond and reopen Today", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.evaluate(() =>
+    localStorage.setItem(
+      "pond-companion-local-v1",
+      JSON.stringify({
+        version: 1,
+        language: "en",
+        farmName: "Pilot farm",
+        revision: 0,
+        ponds: [
+          {
+            id: "p",
+            name: "Pond A",
+            location: "Canal side",
+            area: 3,
+            waterType: "fresh",
+            reportInterval: 7,
+            createdAt: "",
+          },
+        ],
+        cycles: [
+          { id: "c", pondId: "p", name: "Crop A", startDate: "2026-01-01" },
+        ],
+        stocking: [],
+        entries: [],
+      }),
+    ),
+  );
+  await page.reload();
+
+  await page.setViewportSize({ width: 320, height: 780 });
+  await expect(page.getByRole("button", { name: /Your ponds ·/ })).toHaveCount(
+    0,
+  );
+  await page.getByRole("button", { name: "More · Pond A" }).click();
+  await page.getByRole("button", { name: "Observation · Pond A" }).click();
+  await page.getByRole("textbox", { name: /Notes/ }).fill("West bank");
+  const photo = page.waitForEvent("filechooser");
+  await page.getByRole("button", { name: "Choose photos" }).click();
+  await (await photo).setFiles("assets/favicon.png");
+  await page.getByRole("switch", { name: /Use this photo/ }).click();
+  await page.getByRole("button", { name: "Review entry" }).click();
+  await page.getByRole("button", { name: "Save on this phone" }).click();
+  await expect(
+    page.getByText("Saved on this phone", { exact: true }),
+  ).toBeVisible();
+  await page.reload();
+  await expect(
+    page.getByRole("button", { name: "Pond A, Canal side" }).locator("img"),
+  ).toHaveCount(1);
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  ).toBe(true);
 });

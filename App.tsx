@@ -1,3 +1,9 @@
+import {
+  TodayScreen,
+  feedingDetails,
+  coverLabel,
+  photoPrefix,
+} from "./src/TodayScreen";
 import { Trash } from "./src/Trash";
 import { trashWords } from "./src/trashWords";
 import { Team } from "./src/Team";
@@ -66,7 +72,7 @@ import { refreshReminders } from "./src/reminders";
 type Icon = React.ComponentProps<typeof Ionicons>["name"];
 type Draft = Record<string, string>;
 const kinds: { key: Kind; icon: Icon }[] = [
-  { key: "feed", icon: "nutrition-outline" },
+  { key: "feed", icon: "bag-outline" },
   { key: "treatment", icon: "medkit-outline" },
   { key: "water", icon: "water-outline" },
   { key: "observation", icon: "eye-outline" },
@@ -321,7 +327,11 @@ function AppContent() {
       const updated = { ...next, revision: state.revision + 1 };
       const persisted = await save(updated);
       setState(persisted);
-      setToast(cloud ? cw.saved : translate(updated.language, "saved"));
+      setToast(
+        cloud
+          ? words(updated.language).saved
+          : translate(updated.language, "saved"),
+      );
       after?.();
       refreshReminders(updated).catch(() => {});
     } catch (e: any) {
@@ -405,7 +415,6 @@ function AppContent() {
       <View style={styles.context}>
         <Text style={styles.cardTitle}>{pond.name}</Text>
         <Text style={styles.small}>{pond.location}</Text>
-        {cycle && <Text style={styles.small}>{cycle.name}</Text>}
       </View>
     ) : null;
   const fail = (key: Key) => setError(t(key));
@@ -559,12 +568,13 @@ function AppContent() {
     setPendingExpense(e);
     go("expenseReview");
   }
-  function beginEntry(k: Kind) {
+  function beginEntry(k: Kind, targetPondId = pondId) {
     if (k === "expense") {
       beginExpense();
       return;
     }
-    if (!cycle) return;
+    if (!activeCycle(state, targetPondId)) return;
+    setPondId(targetPondId);
     setKind(k);
     const previous = lastFeedDefaults(state);
     setDraft({
@@ -697,7 +707,11 @@ function AppContent() {
       species: draft.species || "",
       notes: draft.notes?.trim() || "",
       readings: parsed,
-      attachments,
+      attachments: attachments.map((a) =>
+        admin && kind === "observation" && draft.cover === a.id
+          ? { ...a, name: photoPrefix + a.id + "-" + a.name }
+          : a,
+      ),
       report: kind === "water" && report,
     };
     try {
@@ -955,13 +969,25 @@ function AppContent() {
         ))}
       </>
     );
-  else if (screen === "today" || screen === "ponds")
+  else if (screen === "today")
+    body = (
+      <TodayScreen
+        state={state}
+        admin={admin}
+        open={(id) => {
+          setPondId(id);
+          go("pond");
+        }}
+        record={(id, kind) => beginEntry(kind, id)}
+        addPond={() => beginPond()}
+
+        reportLabel={reportLabel}
+      />
+    );
+  else if (screen === "ponds")
     body = (
       <>
-        {heading(
-          screen === "today" ? t("enterFarm") : t("ponds"),
-          state.farmName || t("setup"),
-        )}
+        {heading(t("ponds"), state.farmName || t("setup"))}
         {admin && (
           <Button
             label={t("expenses")}
@@ -1328,8 +1354,17 @@ function AppContent() {
     body = (
       <>
         {heading(t(kind))}
-        {context()}
-        {field("date", "date")}
+        {kind === "feed" ? (
+          <View style={[styles.context, { padding: 12 }]}>
+            <Text style={styles.cardTitle}>{pond?.name}</Text>
+            <Text style={styles.small}>
+              {pond?.location} · {draft.date}
+            </Text>
+          </View>
+        ) : (
+          context()
+        )}
+        {kind !== "feed" && field("date", "date")}
         {["treatment", "expense"].includes(kind) &&
           field("product", "product", false, kind !== "treatment")}
         {["feed", "treatment", "harvest", "growth"].includes(kind) &&
@@ -1372,7 +1407,9 @@ function AppContent() {
           )}
         {kind === "feed" && (
           <>
-            <Text style={styles.small}>{t("feedDefaults")}</Text>
+            {draft.more === "yes" && (
+              <Text style={styles.small}>{t("feedDefaults")}</Text>
+            )}
             <Text style={styles.label}>{t("unit")}</Text>
             {choices("unit", [
               { value: "kg", label: t("kg") },
@@ -1480,7 +1517,16 @@ function AppContent() {
             )}
           </>
         )}
+        {kind === "feed" && (
+          <Button
+            label={feedingDetails(state.language, admin)}
+            icon={draft.more === "yes" ? "chevron-up" : "chevron-down"}
+            onPress={() => change("more", draft.more === "yes" ? "no" : "yes")}
+          />
+        )}
+        {kind === "feed" && draft.more === "yes" && field("date", "date")}
         {admin &&
+          (kind !== "feed" || draft.more === "yes") &&
           ["feed", "treatment", "expense", "harvest"].includes(kind) &&
           field("cost", "cost", true, kind !== "expense", "costHelp")}
         {admin && kind === "harvest" && field("revenue", "revenue", true, true)}
@@ -1511,14 +1557,16 @@ function AppContent() {
         {kind === "observation" && (
           <Text style={styles.small}>{t("observationHelp")}</Text>
         )}
-        <Field
-          label={
-            t("notes") + (kind === "observation" ? "" : " · " + t("optional"))
-          }
-          multiline
-          value={draft.notes || ""}
-          onChange={(v) => change("notes", v)}
-        />
+        {(kind !== "feed" || draft.more === "yes") && (
+          <Field
+            label={
+              t("notes") + (kind === "observation" ? "" : " · " + t("optional"))
+            }
+            multiline
+            value={draft.notes || ""}
+            onChange={(v) => change("notes", v)}
+          />
+        )}
         {["water", "treatment", "observation"].includes(kind) && (
           <>
             <Text style={styles.section}>{t("attachments")}</Text>
@@ -1546,9 +1594,35 @@ function AppContent() {
               />
             </View>
             {fileList(attachments, true)}
+            {admin &&
+              kind === "observation" &&
+              attachments
+                .filter((a) => a.mime.startsWith("image/"))
+                .map((a) => (
+                  <View key={a.id} style={styles.between}>
+                    <Text style={[styles.label, { flex: 1 }]}>
+                      {coverLabel(state.language)}
+                      {attachments.length > 1 ? " · " + a.name : ""}
+                    </Text>
+                    <Switch
+                      accessibilityLabel={
+                        coverLabel(state.language) + " " + a.name
+                      }
+                      value={draft.cover === a.id}
+                      onValueChange={(v) => change("cover", v ? a.id : "")}
+                    />
+                  </View>
+                ))}
           </>
         )}
-        <Button label={t("review")} primary disabled={busy} onPress={review} />
+        {kind !== "feed" && (
+          <Button
+            label={t("review")}
+            primary
+            disabled={busy}
+            onPress={review}
+          />
+        )}
       </>
     );
   else if (screen === "review" && pending)
@@ -2013,8 +2087,28 @@ function AppContent() {
             size={24}
             color="#205e45"
           />
-          <Text style={styles.brand}>{t("app")}</Text>
+          <Text style={styles.brand}>
+            {(screen === "today" && state.farmName) || t("app")}
+          </Text>
         </View>
+        {state.language && screen === "today" && (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={cloud ? cw.connected : t("localOnly")}
+            style={styles.gear}
+            onPress={() => {
+              if (Platform.OS === "web")
+                window.alert(cloud ? cw.connected : t("localOnly"));
+              else Alert.alert(t("app"), cloud ? cw.connected : t("localOnly"));
+            }}
+          >
+            <Ionicons
+              name={cloud ? "cloud-outline" : "phone-portrait-outline"}
+              size={22}
+              color="#205e45"
+            />
+          </Pressable>
+        )}
         {state.language && (
           <Pressable
             accessibilityRole="button"
@@ -2048,7 +2142,7 @@ function AppContent() {
           </Pressable>
         )}
       </View>
-      {state.language && (
+      {state.language && screen !== "today" && (
         <View style={styles.local}>
           <Ionicons
             accessible={false}
@@ -2086,7 +2180,7 @@ function AppContent() {
             </Text>
           )}
           {body}
-          {!!error && (
+          {!!error && !(screen === "entry" && kind === "feed") && (
             <Text
               accessibilityRole="alert"
               accessibilityLiveRegion="assertive"
@@ -2114,6 +2208,29 @@ function AppContent() {
           )}
           {busy && <ActivityIndicator style={{ margin: 12 }} color="#205e45" />}
         </ScrollView>
+        {screen === "entry" && kind === "feed" && (
+          <View
+            style={{
+              backgroundColor: "#fff",
+              paddingHorizontal: 20,
+              paddingVertical: 10,
+              borderTopWidth: 1,
+              borderColor: "#dce5da",
+            }}
+          >
+            {!!error && (
+              <Text accessibilityRole="alert" style={styles.notice}>
+                {error}
+              </Text>
+            )}
+            <Button
+              label={t("review")}
+              primary
+              disabled={busy}
+              onPress={review}
+            />
+          </View>
+        )}
       </KeyboardAvoidingView>
       {state.language &&
         ["today", "ponds", "records", "pond", "entryDetail"].includes(

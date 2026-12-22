@@ -42,6 +42,18 @@ for (const role of ["admin", "worker"])
         species_catalog: [],
         feed_products: [],
       };
+      if (role === "admin") {
+        state.ponds.push({
+          ...state.ponds[0],
+          id: "30000000-0000-4000-8000-000000000002",
+          name: "East pond",
+        });
+        state.cycles.push({
+          ...state.cycles[0],
+          id: "40000000-0000-4000-8000-000000000002",
+          pond_id: "30000000-0000-4000-8000-000000000002",
+        });
+      }
       const calls: any[] = [];
       let joined = role === "admin";
       let deleted: any[] = [];
@@ -194,11 +206,42 @@ for (const role of ["admin", "worker"])
           .click();
       }
 
-      await expect(page.getByText(/No lab report recorded/)).toBeVisible();
       await expect(page.getByText(/days overdue/)).toHaveCount(0);
       await expect(
         page.getByText("On this phone · cloud not connected", { exact: true }),
       ).toHaveCount(0);
+      await expect(
+        page.getByRole("button", { name: "Team", exact: true }),
+      ).toHaveCount(0);
+      await expect(
+        page.getByRole("button", {
+          name: "Record feeding · Canal pond",
+          exact: true,
+        }),
+      ).toBeVisible();
+      await expect(page.getByText("Feed today", { exact: true })).toHaveCount(
+        role === "admin" ? 1 : 0,
+      );
+      const more = page.getByRole("button", { name: "More · Canal pond" });
+      await expect(
+        page.getByRole("button", { name: "Water test · Canal pond" }),
+      ).toHaveCount(0);
+      await more.click();
+      for (const action of [
+        "Water test",
+        "Medicine",
+        "Observation",
+        "Growth sample",
+      ])
+        await expect(
+          page.getByRole("button", { name: action + " · Canal pond" }),
+        ).toBeVisible();
+      if (role === "admin") await page.screenshot({ path: "docs/ux-more.png" });
+      await more.click();
+      await page.getByRole("tab", { name: "Ponds", exact: true }).click();
+      await expect(
+        page.getByText(/No lab report recorded/).first(),
+      ).toBeVisible();
       if (role === "worker") {
         await expect(
           page.getByRole("button", { name: "Expenses", exact: true }),
@@ -210,7 +253,12 @@ for (const role of ["admin", "worker"])
         await expect(
           page.getByRole("button", { name: "Expenses", exact: true }),
         ).toBeVisible();
-      await page.getByRole("button", { name: /Canal pond/ }).click();
+      await page
+        .getByRole("button", {
+          name: role === "admin" ? "East pond, Village" : "Canal pond, Village",
+          exact: true,
+        })
+        .click();
       if (role === "worker") {
         await expect(
           page.getByRole("button", { name: "Add stock", exact: true }),
@@ -222,8 +270,45 @@ for (const role of ["admin", "worker"])
           0,
         );
       }
+      await page.getByRole("tab", { name: "Today", exact: true }).click();
+      if (role === "admin")
+        await page.screenshot({
+          path: "docs/ux-today-english.png",
+          fullPage: true,
+        });
       await page
-        .getByRole("button", { name: "Gave feed", exact: true })
+        .getByRole("button", {
+          name: "Record feeding · Canal pond",
+          exact: true,
+        })
+        .click();
+      if (role === "admin")
+        await page.screenshot({
+          path: "docs/ux-feed-english.png",
+          fullPage: true,
+        });
+
+      await expect(page.getByRole("textbox", { name: /Cost/ })).toHaveCount(0);
+      await page
+        .getByRole("button", {
+          name:
+            role === "admin"
+              ? "More details · date, cost, notes"
+              : "More details · date, notes",
+          exact: true,
+        })
+        .click();
+      await expect(page.getByRole("textbox", { name: /Cost/ })).toHaveCount(
+        role === "admin" ? 1 : 0,
+      );
+      await page
+        .getByRole("button", {
+          name:
+            role === "admin"
+              ? "More details · date, cost, notes"
+              : "More details · date, notes",
+          exact: true,
+        })
         .click();
       if (role === "worker")
         await expect(page.getByRole("textbox", { name: /Cost/ })).toHaveCount(
@@ -242,6 +327,7 @@ for (const role of ["admin", "worker"])
         page.getByText("Saved to farm", { exact: true }),
       ).toBeVisible();
       expect(calls.at(-1).changes.entries[0].quantity).toBe(5);
+      expect(calls.at(-1).changes.entries[0].pond_id).toBe(pond);
       expect(calls.at(-1).changes.entries[0].cost).toBe(0);
       await page.getByRole("tab", { name: "Records", exact: true }).click();
       await page.getByRole("button", { name: /^Gave feed Canal pond/ }).click();
@@ -313,6 +399,16 @@ for (const role of ["admin", "worker"])
           page.getByRole("button", { name: "Team", exact: true }),
         ).toBeVisible();
       await page.getByRole("button", { name: "తెలుగు", exact: true }).click();
+      await page.getByRole("button", { name: "వెనక్కి", exact: true }).click();
+      if (role === "admin")
+        await page.screenshot({
+          path: "docs/ux-today-telugu.png",
+          fullPage: true,
+        });
+      await page
+        .getByRole("button", { name: "సెట్టింగులు", exact: true })
+        .click();
+
       await page
         .getByRole("button", { name: "లాగ్ అవుట్", exact: true })
         .click();

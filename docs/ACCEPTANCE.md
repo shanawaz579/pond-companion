@@ -39,3 +39,8 @@ User confirmed SQL execution. Live REST checks: organizations HTTP 200 with no a
 - Removed manual culture-name entry; new periods use the pond name without a date suffix.
 - Shared date field covers culture start, stocking, every daily record (including reports/harvest) and expenses. New forms default to local today. Android uses the system date dialog; web uses the browser calendar. Today is the maximum; stocking and daily entries also enforce culture start as minimum. ISO storage stays unchanged; native date conversion uses local components.
 - Six browser workflows pass, including today's default, historical culture/report selection, automatic culture naming and saved-date persistence. TypeScript, ESLint and Android JS/Hermes export pass. Native picker interactions require a physical-device smoke test/new development build.
+
+## Farmer daily experience — December 2026
+Today now focuses on daily recorded activity and per-pond feeding/water shortcuts. Ponds remains the farm directory with admin management actions. Feed-record indicators describe recorded activity, not whether a prescribed feeding schedule was completed. Lab reminders retain configured schedule semantics and never imply a pond is healthy from missing data.
+Feeding defaults and review are preserved. Optional date/cost/notes fields expand under More details, and only admin sees cost. Direct actions explicitly target the chosen pond (including when another pond was previously open).
+English, Telugu and Hindi content is included. Minimum 56px secondary and 64px primary touch targets on Today, scalable text, icon+text labels, and non-colour status cues. Requires physical-device and farmer usability testing; no offline queue has been added.

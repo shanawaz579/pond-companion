@@ -52,3 +52,9 @@ Latest UI change: culture names are automatic pond names (no date suffix). `src/
 - Apply ONLY supabase/migrations/202610280008_entry_trash.sql to the existing Pond Companion project. Not yet deployed. Do not rerun full setup.sql.
 - Scope: daily entries only (feed, water, treatment, observation, growth, harvest, legacy entry expenses). Separate farm expenses, stocking batches, ponds and farms are not deletable yet; archiving remains a separate step. No permanent purge.
 - Verified typecheck/lint, 19 unit/database tests (expanded cloud coverage includes trash/restore permissions, revision, attachment visibility, and stock-overdraw rollback), and 3 browser flows including admin trash/restore and worker restrictions. Reminder availability on web must not turn a successful database mutation into an error.
+
+### Farmer UX iteration — 2026-12-22
+- Added src/TodayScreen.tsx: distinct daily overview, date/farm identity, recorded entry count, pond-level feed status, direct feeding/water actions and lab reminders. Management stays on Ponds/Settings. Empty states separate owner setup from worker assignment.
+- beginEntry accepts explicit pond id to avoid stale selection in quick actions. Feeding collapses optional date/cost/notes; preserves values when collapsed and existing review-before-save. Feed icon now a bag rather than an apple. English/Telugu/Hindi.
+- Removed ignored temporary .env.build.local from the earlier EAS run: Expo dev attempted parsing it as a module, blocking preview. .env.local retained. Fixed Team empty-string rendering warning discovered during visual tests.
+- No new schema, cloud deployment, Git commit or Android build performed in this iteration. Remaining product work includes offline queue/durable drafts, recovery/sharing improvements and real farmer testing.
